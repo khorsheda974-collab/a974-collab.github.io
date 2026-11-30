@@ -7,104 +7,121 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:Arial;background:#f5f5f5;padding:10px}
-h1{text-align:center;padding:15px;font-size:22px}
+h1{text-align:center;padding:15px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 @media(min-width:600px){.grid{grid-template-columns:repeat(4,1fr)}}
-.card{background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.card{background:#fff;border-radius:10px;overflow:hidden}
 .card img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
 .top{display:flex;justify-content:space-between;padding:10px}
-.top a{font-size:13px;color:#007bff;text-decoration:none;font-weight:bold}
+.top a{font-size:13px;color:#007bff;font-weight:bold;text-decoration:none}
 .admin{max-width:600px;margin:0 auto;background:#fff;padding:20px;border-radius:12px}
 .admin input{width:100%;padding:12px;margin:10px 0;border:2px dashed #ccc;border-radius:10px}
-.admin button{width:100%;padding:13px;background:#000;color:#fff;border:none;border-radius:10px;font-size:16px}
+.admin button{width:100%;padding:13px;background:#000;color:#fff;border:none;border-radius:10px;font-size:16px;margin-top:10px}
 #preview{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 #preview img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px}
-.del{position:absolute;top:5px;right:5px;background:red;color:#fff;border:none;border-radius:50%;width:28px;height:28px}
-.wrap{position:relative}
+#status{text-align:center;font-size:14px;color:green;margin-top:10px}
 </style>
 </head>
 <body>
 
 <div id="galleryPage">
 <h1>My Collection</h1>
-<div class="top"><span>Tap pic to view full</span><a href="?view=admin">Dashboard</a></div>
+<div class="top"><span id="count"></span><a href="?view=admin">Dashboard</a></div>
 <div class="grid" id="grid"></div>
-<p style="text-align:center;padding:20px;color:#888;font-size:13px" id="empty">Ekhono kono pic nai. Dashboard theke upload koro.</p>
+<p style="text-align:center;padding:20px;color:#888" id="empty">Ekhono pic nai</p>
 </div>
 
 <div id="adminPage" style="display:none">
 <div class="admin">
-<h2 style="text-align:center">Dashboard - Pic Upload</h2>
-<p style="text-align:center;font-size:13px;color:#666;margin:8px 0">Ek sathe onek pic select korte parba</p>
+<h2 style="text-align:center">Dashboard</h2>
+<p style="text-align:center;font-size:13px;color:#666">Ek sathe onek pic select koro</p>
 <input type="file" id="fileInput" accept="image/*" multiple>
 <div id="preview"></div>
+<p id="status"></p>
 <button onclick="saveAll()">Sob Pic Gallery te Add Koro</button>
-<button onclick="clearAll()" style="background:#ff4444;margin-top:10px">Sob Pic Delete</button>
+<button onclick="clearAll()" style="background:#ff4444">Sob Pic Delete</button>
 <p style="text-align:center;margin-top:15px"><a href="?view=all">Gallery Dekho</a></p>
 </div>
 </div>
 
 <script>
-let pics = JSON.parse(localStorage.getItem('myPics')||'[]');
+let pics = [];
+try{ pics = JSON.parse(localStorage.getItem('myPics')||'[]'); }catch(e){ pics=[]; }
 let selected = [];
-const params = new URLSearchParams(location.search);
-const view = params.get('view');
-
+const view = new URLSearchParams(location.search).get('view');
 if(view==='admin'){
   document.getElementById('galleryPage').style.display='none';
   document.getElementById('adminPage').style.display='block';
 }
-
 function render(){
   const grid=document.getElementById('grid');
   grid.innerHTML='';
   document.getElementById('empty').style.display = pics.length?'none':'block';
-  pics.forEach((src,i)=>{
+  document.getElementById('count').innerText = pics.length+' ta pic';
+  pics.forEach(src=>{
     const d=document.createElement('div');
     d.className='card';
     d.innerHTML=`<img src="${src}" onclick="window.open(this.src)">`;
     grid.appendChild(d);
   });
-  // Admin e delete er jonno alada list
-  if(view==='admin'){
-    const pre=document.getElementById('preview');
-    // purano pic gula dekhano
-    if(pics.length && selected.length==0){
-      pre.innerHTML = '<p style="grid-column:1/4;font-size:13px">Gallery te ekhon '+pics.length+' ta pic ase.</p>';
-    }
-  }
 }
 render();
 
-document.getElementById('fileInput').addEventListener('change',function(e){
+// Pic choto korar function
+function compress(file){
+  return new Promise(res=>{
+    const reader=new FileReader();
+    reader.onload=e=>{
+      const img=new Image();
+      img.onload=()=>{
+        const canvas=document.createElement('canvas');
+        let w=img.width, h=img.height;
+        if(w>800){ h=h*800/w; w=800; }
+        canvas.width=w; canvas.height=h;
+        canvas.getContext('2d').drawImage(img,0,0,w,h);
+        res(canvas.toDataURL('image/jpeg',0.7));
+      };
+      img.src=e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById('fileInput').addEventListener('change', async function(e){
   selected=[];
   const pre=document.getElementById('preview');
-  pre.innerHTML='';
-  Array.from(e.target.files).forEach(file=>{
-    const r=new FileReader();
-    r.onload=function(ev){
-      selected.push(ev.target.result);
-      const img=document.createElement('img');
-      img.src=ev.target.result;
-      pre.appendChild(img);
-    };
-    r.readAsDataURL(file);
-  });
+  pre.innerHTML='<p>Pic choto hocche... ektu wait koro</p>';
+  document.getElementById('status').innerText='';
+  for(let file of e.target.files){
+    const small = await compress(file);
+    selected.push(small);
+    const img=document.createElement('img');
+    img.src=small;
+    if(pre.querySelector('p')) pre.innerHTML='';
+    pre.appendChild(img);
+  }
+  document.getElementById('status').innerText = selected.length+' ta pic ready! Ekhon Add button e chap dao.';
 });
 
 function saveAll(){
   if(!selected.length){alert('Age pic select koro!');return;}
-  pics = [...pics, ...selected];
-  localStorage.setItem('myPics', JSON.stringify(pics));
-  alert(selected.length+' ta pic add hoise!');
-  selected=[];
-  document.getElementById('fileInput').value='';
-  document.getElementById('preview').innerHTML='';
-  render();
+  try{
+    pics = [...pics, ...selected];
+    localStorage.setItem('myPics', JSON.stringify(pics));
+    alert(selected.length+' ta pic add hoise!');
+    selected=[];
+    document.getElementById('fileInput').value='';
+    document.getElementById('preview').innerHTML='';
+    document.getElementById('status').innerText='';
+    render();
+  }catch(err){
+    alert('Jayga ses! Ektu kom pic diye try koro. 5-10 ta kore dao.');
+  }
 }
 function clearAll(){
   if(confirm('Sob pic delete korbo?')){
     pics=[]; localStorage.removeItem('myPics'); render();
+    alert('Delete hoye gese');
   }
 }
 </script>
