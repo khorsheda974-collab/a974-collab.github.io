@@ -32,12 +32,11 @@ h1{text-align:center;padding:15px}
 #lightbox .nav{margin-top:12px;display:flex;gap:10px}
 #lightbox .nav button{background:#fff;color:#000;border:none;padding:10px 18px;border-radius:20px;font-weight:bold}
 #lightbox p{color:#fff;font-size:13px;margin-top:8px}
-/* DELETE GRID */
 .manage-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .manage-item{position:relative;background:#f9f9f9;border-radius:8px;overflow:hidden}
 .manage-item img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
 .manage-item button{width:100%!important;padding:7px!important;margin:0!important;background:#ff4444!important;font-size:12px;border-radius:0!important}
-.del-btn-in-light{ background:#ff4444!important; color:#fff; border:none; padding:10px 18px; border-radius:20px; font-weight:bold; margin-top:10px; }
+.del-btn-in-light{background:#ff4444!important;color:#fff;border:none;padding:10px 18px;border-radius:20px;font-weight:bold;margin-top:10px}
 </style>
 </head>
 <body>
@@ -46,10 +45,230 @@ h1{text-align:center;padding:15px}
 <h1>My Collection</h1>
 <div class="top"><span id="count">Loading...</span><a href="?view=admin">Dashboard</a></div>
 <div class="grid" id="grid"></div>
-<p style="text-align:center;padding:20px;color:#888" id="empty">Ekhono pic nai</p>
+<p style="text-align:center;padding:20px;color:#888" id="empty" style="display:none">Ekhono pic nai</p>
 </div>
 
 <div id="lightbox">
   <button class="close" onclick="closeLight()">✕</button>
   <img id="bigImg" src="">
-  <div class="nav"><button onclick="prevPic()">← Age</button>
+  <div class="nav"><button onclick="prevPic()">← Age</button><button onclick="nextPic()">Pore →</button></div>
+  <p id="bigCount"></p>
+  <button id="lightDelBtn" class="del-btn-in-light" onclick="deleteCurrentPic()" style="display:none">🗑️ Ei Pic ta Delete Koro</button>
+  <p>Pic dhore rekhe save / SS nite parba</p>
+</div>
+
+<div id="adminPage" style="display:none">
+  <div id="lockScreen" class="lock-box">
+    <div style="font-size:40px">🔒</div>
+    <h2>Dashboard Locked</h2>
+    <p style="font-size:13px;color:#666">Password dao</p>
+    <input type="password" id="passInput" placeholder="••••">
+    <button onclick="checkPass()">Unlock</button>
+    <p id="wrong" style="color:red;font-size:13px;margin-top:8px;display:none">Vul password!</p>
+    <p style="margin-top:15px"><a href="?view=all">← Gallery te fire jao</a></p>
+  </div>
+  <div id="adminContent" style="display:none">
+    <div class="admin">
+    <h2 style="text-align:center">Dashboard 🔓</h2>
+    <p style="text-align:center;font-size:13px;color:#666">50 ta kore ek sathe dao, somossa nai</p>
+    <input type="file" id="fileInput" accept="image/*" multiple>
+    <div id="preview"></div>
+    <p id="status"></p>
+    <button onclick="saveAll()">Sob Pic Gallery te Add Koro</button>
+    <hr style="margin:20px 0">
+    <h3 style="text-align:center">Gallery er Pic Delete 🗑️</h3>
+    <p style="text-align:center;font-size:12px;color:#666;margin-top:5px">Jeta ses hoye gese, oi tar Delete e chap dao</p>
+    <div class="manage-grid" id="manageGrid"></div>
+    <p id="noManage" style="text-align:center;font-size:13px;color:#888;margin-top:10px">Ekhono kono pic nai</p>
+    <button onclick="clearAll()" style="background:#ff4444">Sob Pic Delete</button>
+    <button onclick="lockAgain()" style="background:#666">Lock Koro</button>
+    <p style="text-align:center;margin-top:15px"><a href="?view=all">Gallery Dekho</a></p>
+    </div>
+  </div>
+</div>
+
+<script>
+const ADMIN_PASS = "1234";
+let pics = [];
+let selected = [];
+let currentIndex = 0;
+let db = null;
+
+// === IndexedDB - 50 ta / 100 ta er jonno ===
+function openDB(){
+  return new Promise((resolve, reject)=>{
+    const req = indexedDB.open('MyShopDB', 1);
+    req.onupgradeneeded = (e)=>{
+      const d = e.target.result;
+      if(!d.objectStoreNames.contains('store')){
+        d.createObjectStore('store', {keyPath:'id'});
+      }
+    };
+    req.onsuccess = (e)=>{ db = e.target.result; resolve(db); };
+    req.onerror = ()=> reject(req.error);
+  });
+}
+function dbGet(){
+  return new Promise((resolve)=>{
+    const tx = db.transaction('store','readonly');
+    const req = tx.objectStore('store').get('gallery');
+    req.onsuccess = ()=> resolve(req.result ? req.result.pics : []);
+    req.onerror = ()=> resolve([]);
+  });
+}
+function dbSave(arr){
+  return new Promise((resolve, reject)=>{
+    const tx = db.transaction('store','readwrite');
+    const req = tx.objectStore('store').put({id:'gallery', pics:arr});
+    req.onsuccess = ()=> resolve();
+    req.onerror = ()=> reject(req.error);
+  });
+}
+async function init(){
+  try{ await openDB(); pics = await dbGet(); }catch(e){ pics = []; }
+  // Purano localStorage theke thakle niye aso
+  try{
+    const old1 = localStorage.getItem('myPicsV2');
+    const old2 = localStorage.getItem('myPics');
+    const oldArr = old1 ? JSON.parse(old1) : (old2 ? JSON.parse(old2) : []);
+    if(oldArr.length && pics.length===0){
+      pics = oldArr;
+      await dbSave(pics);
+      localStorage.removeItem('myPicsV2'); localStorage.removeItem('myPics');
+    }
+  }catch(e){}
+  render(); renderManage();
+}
+
+const view = new URLSearchParams(location.search).get('view');
+if(view==='admin'){
+  document.getElementById('galleryPage').style.display='none';
+  document.getElementById('adminPage').style.display='block';
+  if(sessionStorage.getItem('unlocked')==='yes'){
+    document.getElementById('lockScreen').style.display='none';
+    document.getElementById('adminContent').style.display='block';
+  }
+}
+function checkPass(){
+  const p=document.getElementById('passInput').value;
+  if(p===ADMIN_PASS){
+    sessionStorage.setItem('unlocked','yes');
+    document.getElementById('lockScreen').style.display='none';
+    document.getElementById('adminContent').style.display='block';
+  }else{
+    document.getElementById('wrong').style.display='block';
+    document.getElementById('passInput').value='';
+  }
+}
+document.getElementById('passInput')?.addEventListener('keydown',e=>{ if(e.key==='Enter') checkPass(); });
+function lockAgain(){ sessionStorage.removeItem('unlocked'); location.reload(); }
+
+function render(){
+  const grid=document.getElementById('grid');
+  grid.innerHTML='';
+  document.getElementById('empty').style.display=pics.length?'none':'block';
+  document.getElementById('count').innerText=pics.length+' ta pic';
+  pics.forEach((src,i)=>{
+    const d=document.createElement('div'); d.className='card';
+    d.innerHTML=`<img src="${src}">`;
+    d.onclick=()=>openLight(i);
+    grid.appendChild(d);
+  });
+}
+function renderManage(){
+  const mg=document.getElementById('manageGrid');
+  if(!mg) return;
+  mg.innerHTML='';
+  document.getElementById('noManage').style.display=pics.length?'none':'block';
+  pics.forEach((src,i)=>{
+    const div=document.createElement('div'); div.className='manage-item';
+    div.innerHTML=`<img src="${src}"><button onclick="deletePicByIndex(${i})">🗑️ Delete</button>`;
+    mg.appendChild(div);
+  });
+}
+async function deletePicByIndex(i){
+  if(!confirm('Ei pic ta delete korbo?')) return;
+  pics.splice(i,1);
+  await dbSave(pics);
+  render(); renderManage();
+  alert('Delete hoye gese!');
+}
+function deleteCurrentPic(){ deletePicByIndex(currentIndex); closeLight(); }
+
+function openLight(i){
+  currentIndex=i;
+  document.getElementById('bigImg').src=pics[i];
+  document.getElementById('bigCount').innerText=(i+1)+' / '+pics.length;
+  document.getElementById('lightDelBtn').style.display = (sessionStorage.getItem('unlocked')==='yes') ? 'block' : 'none';
+  document.getElementById('lightbox').classList.add('show');
+  document.body.style.overflow='hidden';
+}
+function closeLight(){ document.getElementById('lightbox').classList.remove('show'); document.body.style.overflow=''; }
+function nextPic(){ if(currentIndex<pics.length-1) openLight(currentIndex+1); }
+function prevPic(){ if(currentIndex>0) openLight(currentIndex-1); }
+document.getElementById('lightbox').addEventListener('click',e=>{ if(e.target.id==='lightbox') closeLight(); });
+
+function renderPreview(){
+  const pre=document.getElementById('preview');
+  pre.innerHTML='';
+  selected.forEach((src,i)=>{
+    const div=document.createElement('div'); div.className='pre-item';
+    div.innerHTML=`<img src="${src}"><button onclick="removeOne(${i})">✕</button>`;
+    pre.appendChild(div);
+  });
+  document.getElementById('status').innerText = selected.length ? selected.length+' ta pic ready! ❌ diye kete dite parba.' : '';
+}
+function removeOne(i){ selected.splice(i,1); renderPreview(); }
+
+function compress(file){
+  return new Promise(res=>{
+    const reader=new FileReader();
+    reader.onload=e=>{
+      const img=new Image();
+      img.onload=()=>{
+        const canvas=document.createElement('canvas');
+        let w=img.width, h=img.height;
+        if(w>700){ h=h*700/w; w=700; }
+        canvas.width=w; canvas.height=h;
+        canvas.getContext('2d').drawImage(img,0,0,w,h);
+        res(canvas.toDataURL('image/jpeg',0.65));
+      };
+      img.src=e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+document.getElementById('fileInput').addEventListener('change', async function(e){
+  selected=[];
+  const total = e.target.files.length;
+  document.getElementById('preview').innerHTML='<p>Pic ready hocche... '+total+' ta pic, ektu wait koro</p>';
+  document.getElementById('status').innerText='';
+  for(let file of e.target.files){
+    const small=await compress(file);
+    selected.push(small);
+    document.getElementById('status').innerText = selected.length+' / '+total+' ta ready hocche...';
+  }
+  renderPreview();
+});
+async function saveAll(){
+  if(!selected.length){alert('Age pic select koro!');return;}
+  document.getElementById('status').innerText='Save hocche... wait koro, '+selected.length+' ta pic';
+  try{
+    pics=[...pics, ...selected];
+    await dbSave(pics);
+    alert(selected.length+' ta pic add hoise! Ebar 50 ta kore dite parba.');
+    selected=[]; document.getElementById('fileInput').value='';
+    document.getElementById('preview').innerHTML='';
+    document.getElementById('status').innerText='';
+    render(); renderManage();
+  }catch(err){
+    alert('Error: '+err);
+  }
+}
+async function clearAll(){
+  if(confirm('Sob pic delete korbo?')){ pics=[]; await dbSave(pics); render(); renderManage(); alert('Delete hoye gese'); }
+}
+init();
+</script>
+</body>
+</html>
