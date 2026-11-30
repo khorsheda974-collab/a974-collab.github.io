@@ -10,7 +10,7 @@ body{font-family:Arial;background:#f5f5f5;padding:10px}
 h1{text-align:center;padding:15px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 @media(min-width:600px){.grid{grid-template-columns:repeat(4,1fr)}}
-.card{background:#fff;border-radius:10px;overflow:hidden}
+.card{background:#fff;border-radius:10px;overflow:hidden;cursor:pointer}
 .card img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
 .top{display:flex;justify-content:space-between;padding:10px}
 .top a{font-size:13px;color:#007bff;font-weight:bold;text-decoration:none}
@@ -18,8 +18,21 @@ h1{text-align:center;padding:15px}
 .admin input{width:100%;padding:12px;margin:10px 0;border:2px dashed #ccc;border-radius:10px}
 .admin button{width:100%;padding:13px;background:#000;color:#fff;border:none;border-radius:10px;font-size:16px;margin-top:10px}
 #preview{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-#preview img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px}
+.pre-item{position:relative}
+.pre-item img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block}
+.pre-item button{position:absolute;top:2px;right:2px;width:26px!important;height:26px;padding:0!important;margin:0!important;background:red!important;border-radius:50%!important;font-size:14px;line-height:1}
 #status{text-align:center;font-size:14px;color:green;margin-top:10px}
+.lock-box{max-width:400px;margin:80px auto;background:#fff;padding:25px;border-radius:15px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.1)}
+.lock-box input{width:100%;padding:13px;margin:12px 0;border:1px solid #ddd;border-radius:10px;font-size:18px;text-align:center;letter-spacing:5px}
+.lock-box button{width:100%;padding:13px;background:#000;color:#fff;border:none;border-radius:10px;font-size:16px}
+/* BORO PIC VIEW */
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:999;flex-direction:column;padding:10px}
+#lightbox.show{display:flex}
+#lightbox img{max-width:100%;max-height:85vh;object-fit:contain;border-radius:10px}
+#lightbox .close{position:absolute;top:15px;right:15px;background:#fff;color:#000;border:none;width:40px;height:40px;border-radius:50%;font-size:20px;font-weight:bold}
+#lightbox .nav{margin-top:12px;display:flex;gap:10px}
+#lightbox .nav button{background:#fff;color:#000;border:none;padding:10px 18px;border-radius:20px;font-weight:bold}
+#lightbox p{color:#fff;font-size:13px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -31,43 +44,115 @@ h1{text-align:center;padding:15px}
 <p style="text-align:center;padding:20px;color:#888" id="empty">Ekhono pic nai</p>
 </div>
 
-<div id="adminPage" style="display:none">
-<div class="admin">
-<h2 style="text-align:center">Dashboard</h2>
-<p style="text-align:center;font-size:13px;color:#666">Ek sathe onek pic select koro</p>
-<input type="file" id="fileInput" accept="image/*" multiple>
-<div id="preview"></div>
-<p id="status"></p>
-<button onclick="saveAll()">Sob Pic Gallery te Add Koro</button>
-<button onclick="clearAll()" style="background:#ff4444">Sob Pic Delete</button>
-<p style="text-align:center;margin-top:15px"><a href="?view=all">Gallery Dekho</a></p>
+<!-- BORO KORE DEKHAR JONNO -->
+<div id="lightbox">
+  <button class="close" onclick="closeLight()">✕</button>
+  <img id="bigImg" src="">
+  <div class="nav">
+    <button onclick="prevPic()">← Age</button>
+    <button onclick="nextPic()">Pore →</button>
+  </div>
+  <p id="bigCount"></p>
+  <p>Pic ta dhore rekhe save / SS nite parba</p>
 </div>
+
+<div id="adminPage" style="display:none">
+  <div id="lockScreen" class="lock-box">
+    <div style="font-size:40px">🔒</div>
+    <h2>Dashboard Locked</h2>
+    <p style="font-size:13px;color:#666;margin:5px 0">Password dao</p>
+    <input type="password" id="passInput" placeholder="••••" inputmode="numeric">
+    <button onclick="checkPass()">Unlock</button>
+    <p id="wrong" style="color:red;font-size:13px;margin-top:8px;display:none">Vul password!</p>
+    <p style="margin-top:15px"><a href="?view=all">← Gallery te fire jao</a></p>
+  </div>
+
+  <div id="adminContent" style="display:none">
+    <div class="admin">
+    <h2 style="text-align:center">Dashboard 🔓</h2>
+    <p style="text-align:center;font-size:13px;color:#666">Ek sathe onek pic select koro, ❌ diye kete dao</p>
+    <input type="file" id="fileInput" accept="image/*" multiple>
+    <div id="preview"></div>
+    <p id="status"></p>
+    <button onclick="saveAll()">Sob Pic Gallery te Add Koro</button>
+    <button onclick="clearAll()" style="background:#ff4444">Sob Pic Delete</button>
+    <button onclick="lockAgain()" style="background:#666">Lock Koro</button>
+    <p style="text-align:center;margin-top:15px"><a href="?view=all">Gallery Dekho</a></p>
+    </div>
+  </div>
 </div>
 
 <script>
-let pics = [];
-try{ pics = JSON.parse(localStorage.getItem('myPics')||'[]'); }catch(e){ pics=[]; }
-let selected = [];
-const view = new URLSearchParams(location.search).get('view');
+const ADMIN_PASS = "1234";
+let pics=[];
+try{ pics=JSON.parse(localStorage.getItem('myPics')||'[]'); }catch(e){ pics=[]; }
+let selected=[];
+let currentIndex=0;
+const view=new URLSearchParams(location.search).get('view');
 if(view==='admin'){
   document.getElementById('galleryPage').style.display='none';
   document.getElementById('adminPage').style.display='block';
+  if(sessionStorage.getItem('unlocked')==='yes'){
+    document.getElementById('lockScreen').style.display='none';
+    document.getElementById('adminContent').style.display='block';
+  }
 }
+function checkPass(){
+  const p=document.getElementById('passInput').value;
+  if(p===ADMIN_PASS){
+    sessionStorage.setItem('unlocked','yes');
+    document.getElementById('lockScreen').style.display='none';
+    document.getElementById('adminContent').style.display='block';
+  }else{
+    document.getElementById('wrong').style.display='block';
+    document.getElementById('passInput').value='';
+  }
+}
+document.getElementById('passInput')?.addEventListener('keydown',e=>{ if(e.key==='Enter') checkPass(); });
+function lockAgain(){ sessionStorage.removeItem('unlocked'); location.reload(); }
+
 function render(){
   const grid=document.getElementById('grid');
   grid.innerHTML='';
-  document.getElementById('empty').style.display = pics.length?'none':'block';
-  document.getElementById('count').innerText = pics.length+' ta pic';
-  pics.forEach(src=>{
-    const d=document.createElement('div');
-    d.className='card';
-    d.innerHTML=`<img src="${src}" onclick="window.open(this.src)">`;
+  document.getElementById('empty').style.display=pics.length?'none':'block';
+  document.getElementById('count').innerText=pics.length+' ta pic';
+  pics.forEach((src,i)=>{
+    const d=document.createElement('div'); d.className='card';
+    d.innerHTML=`<img src="${src}">`;
+    d.onclick=()=>openLight(i);
     grid.appendChild(d);
   });
 }
 render();
 
-// Pic choto korar function
+// BORO PIC FUNCTION
+function openLight(i){
+  currentIndex=i;
+  document.getElementById('bigImg').src=pics[i];
+  document.getElementById('bigCount').innerText=(i+1)+' / '+pics.length;
+  document.getElementById('lightbox').classList.add('show');
+  document.body.style.overflow='hidden';
+}
+function closeLight(){
+  document.getElementById('lightbox').classList.remove('show');
+  document.body.style.overflow='';
+}
+function nextPic(){ if(currentIndex<pics.length-1){ openLight(currentIndex+1); } }
+function prevPic(){ if(currentIndex>0){ openLight(currentIndex-1); } }
+document.getElementById('lightbox').addEventListener('click',e=>{ if(e.target.id==='lightbox') closeLight(); });
+
+function renderPreview(){
+  const pre=document.getElementById('preview');
+  pre.innerHTML='';
+  selected.forEach((src,i)=>{
+    const div=document.createElement('div'); div.className='pre-item';
+    div.innerHTML=`<img src="${src}"><button onclick="removeOne(${i})">✕</button>`;
+    pre.appendChild(div);
+  });
+  document.getElementById('status').innerText = selected.length ? selected.length+' ta pic ready! ❌ diye jeta lagbe na kete dao.' : '';
+}
+function removeOne(i){ selected.splice(i,1); renderPreview(); }
+
 function compress(file){
   return new Promise(res=>{
     const reader=new FileReader();
@@ -76,53 +161,39 @@ function compress(file){
       img.onload=()=>{
         const canvas=document.createElement('canvas');
         let w=img.width, h=img.height;
-        if(w>800){ h=h*800/w; w=800; }
+        if(w>600){ h=h*600/w; w=600; }
         canvas.width=w; canvas.height=h;
         canvas.getContext('2d').drawImage(img,0,0,w,h);
-        res(canvas.toDataURL('image/jpeg',0.7));
+        res(canvas.toDataURL('image/jpeg',0.55));
       };
       img.src=e.target.result;
     };
     reader.readAsDataURL(file);
   });
 }
-
 document.getElementById('fileInput').addEventListener('change', async function(e){
   selected=[];
-  const pre=document.getElementById('preview');
-  pre.innerHTML='<p>Pic choto hocche... ektu wait koro</p>';
-  document.getElementById('status').innerText='';
+  document.getElementById('preview').innerHTML='<p>Pic choto hocche... wait koro</p>';
   for(let file of e.target.files){
-    const small = await compress(file);
+    const small=await compress(file);
     selected.push(small);
-    const img=document.createElement('img');
-    img.src=small;
-    if(pre.querySelector('p')) pre.innerHTML='';
-    pre.appendChild(img);
   }
-  document.getElementById('status').innerText = selected.length+' ta pic ready! Ekhon Add button e chap dao.';
+  renderPreview();
 });
-
 function saveAll(){
   if(!selected.length){alert('Age pic select koro!');return;}
   try{
-    pics = [...pics, ...selected];
+    pics=[...pics, ...selected];
     localStorage.setItem('myPics', JSON.stringify(pics));
     alert(selected.length+' ta pic add hoise!');
-    selected=[];
-    document.getElementById('fileInput').value='';
+    selected=[]; document.getElementById('fileInput').value='';
     document.getElementById('preview').innerHTML='';
     document.getElementById('status').innerText='';
     render();
-  }catch(err){
-    alert('Jayga ses! Ektu kom pic diye try koro. 5-10 ta kore dao.');
-  }
+  }catch(err){ alert('Jayga ses! 5 ta 5 ta kore dao.'); }
 }
 function clearAll(){
-  if(confirm('Sob pic delete korbo?')){
-    pics=[]; localStorage.removeItem('myPics'); render();
-    alert('Delete hoye gese');
-  }
+  if(confirm('Sob pic delete korbo?')){ pics=[]; localStorage.removeItem('myPics'); render(); alert('Delete hoye gese'); }
 }
 </script>
 </body>
