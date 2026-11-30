@@ -22,7 +22,7 @@ h1{text-align:center;padding:15px}
 .pre-item img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block}
 .pre-item button{position:absolute;top:2px;right:2px;width:26px!important;height:26px;padding:0!important;margin:0!important;background:red!important;border-radius:50%!important;font-size:14px;line-height:1}
 #status{text-align:center;font-size:14px;color:green;margin-top:10px}
-.lock-box{max-width:400px;margin:80px auto;background:#fff;padding:25px;border-radius:15px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.1)}
+.lock-box{max-width:400px;margin:80px auto;background:#fff;padding:25px;border-radius:15px;text-align:center}
 .lock-box input{width:100%;padding:13px;margin:12px 0;border:1px solid #ddd;border-radius:10px;font-size:18px;text-align:center;letter-spacing:5px}
 .lock-box button{width:100%;padding:13px;background:#000;color:#fff;border:none;border-radius:10px;font-size:16px}
 #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:999;flex-direction:column;padding:10px}
@@ -36,16 +36,15 @@ h1{text-align:center;padding:15px}
 .manage-item{position:relative;background:#f9f9f9;border-radius:8px;overflow:hidden}
 .manage-item img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
 .manage-item button{width:100%!important;padding:7px!important;margin:0!important;background:#ff4444!important;font-size:12px;border-radius:0!important}
-.del-btn-in-light{background:#ff4444!important;color:#fff;border:none;padding:10px 18px;border-radius:20px;font-weight:bold;margin-top:10px}
 </style>
 </head>
 <body>
 
 <div id="galleryPage">
 <h1>My Collection</h1>
-<div class="top"><span id="count">Loading...</span><a href="?view=admin">Dashboard</a></div>
+<div class="top"><span id="count"></span><a href="?view=admin">Dashboard</a></div>
 <div class="grid" id="grid"></div>
-<p style="text-align:center;padding:20px;color:#888" id="empty" style="display:none">Ekhono pic nai</p>
+<p style="text-align:center;padding:20px;color:#888" id="empty">Ekhono pic nai</p>
 </div>
 
 <div id="lightbox">
@@ -53,7 +52,6 @@ h1{text-align:center;padding:15px}
   <img id="bigImg" src="">
   <div class="nav"><button onclick="prevPic()">← Age</button><button onclick="nextPic()">Pore →</button></div>
   <p id="bigCount"></p>
-  <button id="lightDelBtn" class="del-btn-in-light" onclick="deleteCurrentPic()" style="display:none">🗑️ Ei Pic ta Delete Koro</button>
   <p>Pic dhore rekhe save / SS nite parba</p>
 </div>
 
@@ -70,16 +68,21 @@ h1{text-align:center;padding:15px}
   <div id="adminContent" style="display:none">
     <div class="admin">
     <h2 style="text-align:center">Dashboard 🔓</h2>
-    <p style="text-align:center;font-size:13px;color:#666">50 ta kore ek sathe dao, somossa nai</p>
+    <p style="text-align:center;font-size:13px;color:#666">50 ta kore ek sathe dao</p>
     <input type="file" id="fileInput" accept="image/*" multiple>
     <div id="preview"></div>
     <p id="status"></p>
-    <button onclick="saveAll()">Sob Pic Gallery te Add Koro</button>
+    <button onclick="saveAll()">Pic Add Koro</button>
+
     <hr style="margin:20px 0">
     <h3 style="text-align:center">Gallery er Pic Delete 🗑️</h3>
-    <p style="text-align:center;font-size:12px;color:#666;margin-top:5px">Jeta ses hoye gese, oi tar Delete e chap dao</p>
     <div class="manage-grid" id="manageGrid"></div>
     <p id="noManage" style="text-align:center;font-size:13px;color:#888;margin-top:10px">Ekhono kono pic nai</p>
+
+    <hr style="margin:20px 0">
+    <h3 style="text-align:center">⭐ Step 2 - Code Download</h3>
+    <p style="text-align:center;font-size:13px;color:#333;margin:8px 0;line-height:1.6">Pic add / delete ses hole<br><b>Notun Code Download</b> e chap dao.<br>Tarpor oi file ta GitHub e upload dao.<br>Tahole customer sob pic dekhbe.</p>
+    <button onclick="downloadCode()" style="background:#00a651;font-size:18px;padding:16px">⬇️ Notun Code Download Koro</button>
     <button onclick="clearAll()" style="background:#ff4444">Sob Pic Delete</button>
     <button onclick="lockAgain()" style="background:#666">Lock Koro</button>
     <p style="text-align:center;margin-top:15px"><a href="?view=all">Gallery Dekho</a></p>
@@ -87,58 +90,15 @@ h1{text-align:center;padding:15px}
   </div>
 </div>
 
+<script id="picsData">
+const EMBEDDED_PICS = [];
+</script>
+
 <script>
 const ADMIN_PASS = "1234";
-let pics = [];
+let pics = [...EMBEDDED_PICS];
 let selected = [];
 let currentIndex = 0;
-let db = null;
-
-// === IndexedDB - 50 ta / 100 ta er jonno ===
-function openDB(){
-  return new Promise((resolve, reject)=>{
-    const req = indexedDB.open('MyShopDB', 1);
-    req.onupgradeneeded = (e)=>{
-      const d = e.target.result;
-      if(!d.objectStoreNames.contains('store')){
-        d.createObjectStore('store', {keyPath:'id'});
-      }
-    };
-    req.onsuccess = (e)=>{ db = e.target.result; resolve(db); };
-    req.onerror = ()=> reject(req.error);
-  });
-}
-function dbGet(){
-  return new Promise((resolve)=>{
-    const tx = db.transaction('store','readonly');
-    const req = tx.objectStore('store').get('gallery');
-    req.onsuccess = ()=> resolve(req.result ? req.result.pics : []);
-    req.onerror = ()=> resolve([]);
-  });
-}
-function dbSave(arr){
-  return new Promise((resolve, reject)=>{
-    const tx = db.transaction('store','readwrite');
-    const req = tx.objectStore('store').put({id:'gallery', pics:arr});
-    req.onsuccess = ()=> resolve();
-    req.onerror = ()=> reject(req.error);
-  });
-}
-async function init(){
-  try{ await openDB(); pics = await dbGet(); }catch(e){ pics = []; }
-  // Purano localStorage theke thakle niye aso
-  try{
-    const old1 = localStorage.getItem('myPicsV2');
-    const old2 = localStorage.getItem('myPics');
-    const oldArr = old1 ? JSON.parse(old1) : (old2 ? JSON.parse(old2) : []);
-    if(oldArr.length && pics.length===0){
-      pics = oldArr;
-      await dbSave(pics);
-      localStorage.removeItem('myPicsV2'); localStorage.removeItem('myPics');
-    }
-  }catch(e){}
-  render(); renderManage();
-}
 
 const view = new URLSearchParams(location.search).get('view');
 if(view==='admin'){
@@ -186,20 +146,16 @@ function renderManage(){
     mg.appendChild(div);
   });
 }
-async function deletePicByIndex(i){
+function deletePicByIndex(i){
   if(!confirm('Ei pic ta delete korbo?')) return;
   pics.splice(i,1);
-  await dbSave(pics);
   render(); renderManage();
-  alert('Delete hoye gese!');
+  alert('Delete hoye gese! Ebar Notun Code Download korte bhulba na.');
 }
-function deleteCurrentPic(){ deletePicByIndex(currentIndex); closeLight(); }
-
 function openLight(i){
   currentIndex=i;
   document.getElementById('bigImg').src=pics[i];
   document.getElementById('bigCount').innerText=(i+1)+' / '+pics.length;
-  document.getElementById('lightDelBtn').style.display = (sessionStorage.getItem('unlocked')==='yes') ? 'block' : 'none';
   document.getElementById('lightbox').classList.add('show');
   document.body.style.overflow='hidden';
 }
@@ -216,7 +172,7 @@ function renderPreview(){
     div.innerHTML=`<img src="${src}"><button onclick="removeOne(${i})">✕</button>`;
     pre.appendChild(div);
   });
-  document.getElementById('status').innerText = selected.length ? selected.length+' ta pic ready! ❌ diye kete dite parba.' : '';
+  document.getElementById('status').innerText = selected.length ? selected.length+' ta pic ready!' : '';
 }
 function removeOne(i){ selected.splice(i,1); renderPreview(); }
 
@@ -228,10 +184,10 @@ function compress(file){
       img.onload=()=>{
         const canvas=document.createElement('canvas');
         let w=img.width, h=img.height;
-        if(w>700){ h=h*700/w; w=700; }
+        if(w>600){ h=h*600/w; w=600; }
         canvas.width=w; canvas.height=h;
         canvas.getContext('2d').drawImage(img,0,0,w,h);
-        res(canvas.toDataURL('image/jpeg',0.65));
+        res(canvas.toDataURL('image/jpeg',0.6));
       };
       img.src=e.target.result;
     };
@@ -240,9 +196,8 @@ function compress(file){
 }
 document.getElementById('fileInput').addEventListener('change', async function(e){
   selected=[];
-  const total = e.target.files.length;
+  const total=e.target.files.length;
   document.getElementById('preview').innerHTML='<p>Pic ready hocche... '+total+' ta pic, ektu wait koro</p>';
-  document.getElementById('status').innerText='';
   for(let file of e.target.files){
     const small=await compress(file);
     selected.push(small);
@@ -250,25 +205,46 @@ document.getElementById('fileInput').addEventListener('change', async function(e
   }
   renderPreview();
 });
-async function saveAll(){
+function saveAll(){
   if(!selected.length){alert('Age pic select koro!');return;}
-  document.getElementById('status').innerText='Save hocche... wait koro, '+selected.length+' ta pic';
-  try{
-    pics=[...pics, ...selected];
-    await dbSave(pics);
-    alert(selected.length+' ta pic add hoise! Ebar 50 ta kore dite parba.');
-    selected=[]; document.getElementById('fileInput').value='';
-    document.getElementById('preview').innerHTML='';
-    document.getElementById('status').innerText='';
-    render(); renderManage();
-  }catch(err){
-    alert('Error: '+err);
-  }
+  pics=[...pics, ...selected];
+  alert(selected.length+' ta pic add hoise! Ebar niche giye Notun Code Download koro.');
+  selected=[]; document.getElementById('fileInput').value='';
+  document.getElementById('preview').innerHTML='';
+  document.getElementById('status').innerText='';
+  render(); renderManage();
 }
-async function clearAll(){
-  if(confirm('Sob pic delete korbo?')){ pics=[]; await dbSave(pics); render(); renderManage(); alert('Delete hoye gese'); }
+function clearAll(){
+  if(confirm('Sob pic delete korbo?')){ pics=[]; render(); renderManage(); }
 }
-init();
+
+// ===== EITA E ASOL JADU - CODE DOWNLOAD =====
+function downloadCode(){
+  if(!pics.length){ alert('Age pic add koro!'); return; }
+  // Page ta ke gallery obosthay niye aso, jeno download kora code clean thake
+  document.getElementById('galleryPage').style.display='block';
+  document.getElementById('adminPage').style.display='none';
+  document.getElementById('lightbox').classList.remove('show');
+  // Grid ta abar fresh kore banao
+  render();
+
+  let html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+  // Purano pic list er jaygay notun pic list bosao
+  html = html.replace(/const EMBEDDED_PICS = \[.*?\];/s, "const EMBEDDED_PICS = " + JSON.stringify(pics) + ";");
+
+  const blob = new Blob([html], {type:'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'index.html';
+  a.click();
+  URL.revokeObjectURL(a.href);
+
+  // Abar dashboard e fire aso
+  document.getElementById('galleryPage').style.display='none';
+  document.getElementById('adminPage').style.display='block';
+  alert('Download hoye gese! Ebar ei index.html file ta GitHub e upload dao.');
+}
+render(); renderManage();
 </script>
 </body>
 </html>
