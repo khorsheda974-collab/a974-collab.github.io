@@ -25,7 +25,7 @@ h1{text-align:center;padding:15px}
 .lock-box{max-width:400px;margin:80px auto;background:#fff;padding:25px;border-radius:15px;text-align:center}
 .lock-box input{width:100%;padding:13px;margin:12px 0;border:1px solid #ddd;border-radius:10px;font-size:18px;text-align:center;letter-spacing:5px}
 .lock-box button{width:100%;padding:13px;background:#000;color:#fff;border:none;border-radius:10px;font-size:16px}
-#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:999;flex-direction:column;padding:10px}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:999;flex-direction:column;padding:10px;touch-action:pan-y}
 #lightbox.show{display:flex}
 #lightbox img{max-width:100%;max-height:80vh;object-fit:contain;border-radius:10px}
 #lightbox .close{position:absolute;top:15px;right:15px;background:#fff;color:#000;border:none;width:40px;height:40px;border-radius:50%;font-size:20px;font-weight:bold}
@@ -36,6 +36,7 @@ h1{text-align:center;padding:15px}
 .manage-item{position:relative;background:#f9f9f9;border-radius:8px;overflow:hidden}
 .manage-item img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
 .manage-item button{width:100%!important;padding:7px!important;margin:0!important;background:#ff4444!important;font-size:12px;border-radius:0!important}
+#copyBox{width:100%;height:120px;margin-top:10px;padding:10px;border:1px solid #ddd;border-radius:10px;font-size:11px;display:none}
 </style>
 </head>
 <body>
@@ -52,7 +53,8 @@ h1{text-align:center;padding:15px}
   <img id="bigImg" src="">
   <div class="nav"><button onclick="prevPic()">← Age</button><button onclick="nextPic()">Pore →</button></div>
   <p id="bigCount"></p>
-  <p>Pic dhore rekhe save / SS nite parba</p>
+  <!-- DELETE BUTTON EKHAN THEKE SORAIA DISI - CUSTOMER AR DELETE KORTE PARBE NA -->
+  <p>Pic dhore rekhe save / SS nite parba • Dan-Bam swipe korle pic change hobe</p>
 </div>
 
 <div id="adminPage" style="display:none">
@@ -76,13 +78,16 @@ h1{text-align:center;padding:15px}
 
     <hr style="margin:20px 0">
     <h3 style="text-align:center">Gallery er Pic Delete 🗑️</h3>
+    <p style="text-align:center;font-size:12px;color:#666">Eita sudhu tumi dekhba, customer dekhbe na</p>
     <div class="manage-grid" id="manageGrid"></div>
     <p id="noManage" style="text-align:center;font-size:13px;color:#888;margin-top:10px">Ekhono kono pic nai</p>
 
     <hr style="margin:20px 0">
-    <h3 style="text-align:center">⭐ Step 2 - Code Download</h3>
-    <p style="text-align:center;font-size:13px;color:#333;margin:8px 0;line-height:1.6">Pic add / delete ses hole<br><b>Notun Code Download</b> e chap dao.<br>Tarpor oi file ta GitHub e upload dao.<br>Tahole customer sob pic dekhbe.</p>
-    <button onclick="downloadCode()" style="background:#00a651;font-size:18px;padding:16px">⬇️ Notun Code Download Koro</button>
+    <h3 style="text-align:center">⭐ Step 2 - Code Copy</h3>
+    <p style="text-align:center;font-size:13px;color:#333;margin:8px 0;line-height:1.6">Pic add / delete ses hole<br><b>Code Copy Koro</b> te chap dao.<br>Tarpor GitHub e giye paste koro.</p>
+    <button onclick="copyCode()" style="background:#00a651;font-size:18px;padding:16px">📋 Code Copy Koro</button>
+    <textarea id="copyBox" readonly onclick="this.select()"></textarea>
+    <p id="copyMsg" style="text-align:center;color:green;font-size:13px;margin-top:8px;display:none">Copy hoye gese! ✅ Ebar GitHub e paste koro.</p>
     <button onclick="clearAll()" style="background:#ff4444">Sob Pic Delete</button>
     <button onclick="lockAgain()" style="background:#666">Lock Koro</button>
     <p style="text-align:center;margin-top:15px"><a href="?view=all">Gallery Dekho</a></p>
@@ -150,7 +155,7 @@ function deletePicByIndex(i){
   if(!confirm('Ei pic ta delete korbo?')) return;
   pics.splice(i,1);
   render(); renderManage();
-  alert('Delete hoye gese! Ebar Notun Code Download korte bhulba na.');
+  alert('Delete hoye gese! Ebar Code Copy korte bhulba na.');
 }
 function openLight(i){
   currentIndex=i;
@@ -163,6 +168,29 @@ function closeLight(){ document.getElementById('lightbox').classList.remove('sho
 function nextPic(){ if(currentIndex<pics.length-1) openLight(currentIndex+1); }
 function prevPic(){ if(currentIndex>0) openLight(currentIndex-1); }
 document.getElementById('lightbox').addEventListener('click',e=>{ if(e.target.id==='lightbox') closeLight(); });
+
+// ===== SWIPE / SLIDE - DAN BAM E TAN DILE PIC CHANGE =====
+let touchStartX = 0;
+let touchEndX = 0;
+const lightboxEl = document.getElementById('lightbox');
+lightboxEl.addEventListener('touchstart', e=>{ touchStartX = e.changedTouches[0].screenX; }, {passive:true});
+lightboxEl.addEventListener('touchend', e=>{
+  touchEndX = e.changedTouches[0].screenX;
+  const diff = touchEndX - touchStartX;
+  if(Math.abs(diff) > 50){
+    if(diff < 0){ nextPic(); } // Bam e tan = porer pic
+    else{ prevPic(); } // Dan e tan = ager pic
+  }
+}, {passive:true});
+// Computer e mouse diye o tanle hobe
+let mouseDownX = 0;
+lightboxEl.addEventListener('mousedown', e=>{ mouseDownX = e.clientX; });
+lightboxEl.addEventListener('mouseup', e=>{
+  const diff = e.clientX - mouseDownX;
+  if(Math.abs(diff) > 80){
+    if(diff < 0) nextPic(); else prevPic();
+  }
+});
 
 function renderPreview(){
   const pre=document.getElementById('preview');
@@ -208,7 +236,7 @@ document.getElementById('fileInput').addEventListener('change', async function(e
 function saveAll(){
   if(!selected.length){alert('Age pic select koro!');return;}
   pics=[...pics, ...selected];
-  alert(selected.length+' ta pic add hoise! Ebar niche giye Notun Code Download koro.');
+  alert(selected.length+' ta pic add hoise! Ebar niche giye Code Copy koro.');
   selected=[]; document.getElementById('fileInput').value='';
   document.getElementById('preview').innerHTML='';
   document.getElementById('status').innerText='';
@@ -218,31 +246,36 @@ function clearAll(){
   if(confirm('Sob pic delete korbo?')){ pics=[]; render(); renderManage(); }
 }
 
-// ===== EITA E ASOL JADU - CODE DOWNLOAD =====
-function downloadCode(){
-  if(!pics.length){ alert('Age pic add koro!'); return; }
-  // Page ta ke gallery obosthay niye aso, jeno download kora code clean thake
+// ===== COPY CODE - DOWNLOAD NA, COPY =====
+function makeFullCode(){
   document.getElementById('galleryPage').style.display='block';
   document.getElementById('adminPage').style.display='none';
   document.getElementById('lightbox').classList.remove('show');
-  // Grid ta abar fresh kore banao
   render();
-
   let html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-  // Purano pic list er jaygay notun pic list bosao
   html = html.replace(/const EMBEDDED_PICS = \[.*?\];/s, "const EMBEDDED_PICS = " + JSON.stringify(pics) + ";");
-
-  const blob = new Blob([html], {type:'text/html'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'index.html';
-  a.click();
-  URL.revokeObjectURL(a.href);
-
   // Abar dashboard e fire aso
   document.getElementById('galleryPage').style.display='none';
   document.getElementById('adminPage').style.display='block';
-  alert('Download hoye gese! Ebar ei index.html file ta GitHub e upload dao.');
+  return html;
+}
+async function copyCode(){
+  if(!pics.length){ alert('Age pic add koro!'); return; }
+  const code = makeFullCode();
+  const box = document.getElementById('copyBox');
+  box.style.display='block';
+  box.value = code;
+  box.select();
+  try{
+    await navigator.clipboard.writeText(code);
+    document.getElementById('copyMsg').style.display='block';
+    alert('Copy hoye gese! ✅ Ebar GitHub e giye paste koro.');
+  }catch(e){
+    // Jodi auto copy na hoy, box theke manually copy koro
+    document.getElementById('copyMsg').innerText = 'Niche box theke code ta dhore rekhe Copy koro, tarpor GitHub e paste koro.';
+    document.getElementById('copyMsg').style.display='block';
+    alert('Auto copy hoy nai, niche box e code ta ase, oita dhore rekhe copy koro.');
+  }
 }
 render(); renderManage();
 </script>
